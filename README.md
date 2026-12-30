@@ -2,9 +2,9 @@
 
 # PRD — Plataforma de Gestão Inteligente de Conhecimento
 
-**Versão:** 0.1  
+**Versão:** 0.2  
 **Status:** Draft  
-**Fase:** Product Discovery concluído / Product Definition iniciado  
+**Fase:** Product Definition  
 **Tipo de produto:** Plataforma web de assistência inteligente baseada em espaços de trabalho.
 
 ---
@@ -92,6 +92,8 @@ Cada conversa possuirá:
 
 Os espaços de trabalho serão independentes entre si.
 
+Cada documento permanente pertencerá a exatamente um espaço de trabalho e possuirá ciclo de vida independente dos demais documentos.
+
 ---
 
 # 4. Requisitos funcionais
@@ -99,6 +101,10 @@ Os espaços de trabalho serão independentes entre si.
 ## RF-001 — Gerenciamento de usuários
 
 A plataforma deverá permitir cadastro e autenticação individual.
+
+O método inicial de autenticação será e-mail e senha, com confirmação obrigatória do endereço de e-mail.
+
+Qualquer pessoa poderá realizar o cadastro, sem necessidade de convite ou aprovação manual.
 
 Cada usuário terá acesso exclusivamente aos seus próprios espaços de trabalho.
 
@@ -116,6 +122,8 @@ O usuário deverá conseguir:
 
 Cada espaço deverá possuir isolamento lógico de documentos, conversas, memória e contexto.
 
+Cada espaço terá exatamente um proprietário no MVP.
+
 ## RF-003 — Instruções personalizadas
 
 Cada espaço deverá permitir a definição de instruções personalizadas para o assistente.
@@ -128,7 +136,9 @@ As instruções poderão contemplar:
 - Formato das respostas.
 - Orientações adicionais.
 
-O usuário poderá editar essas instruções a qualquer momento.
+Todos os campos serão opcionais e poderão ser editados independentemente.
+
+O usuário deverá salvar explicitamente as alterações.
 
 As alterações serão aplicadas às próximas interações e não modificarão respostas anteriores.
 
@@ -144,7 +154,10 @@ O usuário deverá conseguir:
 - Visualizar documentos cadastrados.
 - Consultar o status de processamento.
 - Identificar falhas de ingestão.
-- Excluir documentos.
+- Consultar detalhes de um documento.
+- Visualizar o arquivo original.
+- Baixar o arquivo original.
+- Excluir documentos elegíveis.
 
 Os formatos iniciais suportados serão:
 
@@ -154,22 +167,98 @@ Os formatos iniciais suportados serão:
 
 A arquitetura deverá permitir a inclusão de novos formatos futuramente.
 
-## RF-005 — Processamento de documentos
+O envio de documentos será realizado exclusivamente pela biblioteca no escopo desta jornada. O comportamento de anexos enviados diretamente no chat será especificado na jornada de interação com o assistente.
 
-A inclusão de documentos deverá iniciar um fluxo de processamento.
+## RF-005 — Upload e validação de documentos
+
+A interface deverá permitir selecionar e enviar até 20 arquivos em uma mesma operação de interação.
+
+Cada arquivo deverá ser tratado como uma operação independente de upload e processamento.
+
+O limite máximo será de 10 MB por documento.
+
+Não haverá limite adicional definido para a soma dos tamanhos dos arquivos selecionados em uma operação.
+
+A aplicação deverá validar individualmente cada arquivo antes de iniciar seu processamento, considerando:
+
+- Formato suportado.
+- Tamanho máximo permitido.
+- Duplicidade em relação aos documentos já cadastrados no mesmo espaço de trabalho.
+
+Arquivos inválidos deverão ser rejeitados individualmente, com apresentação do motivo da rejeição.
+
+A rejeição de um arquivo não deverá impedir o envio e processamento dos demais arquivos válidos.
+
+## RF-006 — Detecção e tratamento de documentos duplicados
+
+A aplicação deverá detectar documentos duplicados por meio do cálculo de SHA-256 sobre os bytes do arquivo original.
+
+A verificação deverá considerar os documentos já cadastrados no mesmo espaço de trabalho.
+
+O nome do arquivo não deverá ser utilizado como critério de identificação de duplicidade.
+
+Quando um arquivo duplicado for identificado:
+
+- O sistema deverá informar o usuário.
+- O documento não deverá ser cadastrado novamente.
+- O documento existente não deverá ser substituído ou alterado.
+- A duplicidade não deverá interromper o processamento dos demais arquivos selecionados.
+
+No MVP, não será realizada comparação por conteúdo textual normalizado ou similaridade semântica.
+
+## RF-007 — Processamento de documentos
+
+A inclusão de documentos válidos deverá iniciar um fluxo individual de processamento.
 
 O sistema deverá permitir acompanhar estados como:
 
 - Aguardando processamento.
 - Em processamento.
 - Processado.
-- Falha no processamento.
+- Falha.
+- Cancelado.
+
+Cada documento deverá possuir seu próprio ciclo de vida, status e resultado de processamento.
+
+O envio de vários arquivos em uma mesma operação de interface não deverá criar uma entidade de lote no domínio.
 
 Os documentos processados deverão estar disponíveis para recuperação contextual.
 
 A estratégia de extração, segmentação, indexação e armazenamento será definida durante o projeto técnico.
 
-## RF-006 — Exclusão de documentos
+## RF-008 — Cancelamento de processamento
+
+O usuário poderá cancelar manualmente o processamento de um documento específico.
+
+O cancelamento deverá afetar somente o documento selecionado, sem interromper o processamento dos demais.
+
+Documentos já concluídos permanecerão disponíveis.
+
+Documentos cancelados não poderão ser utilizados na recuperação de conhecimento.
+
+Não haverá funcionalidade de retomada de uma tentativa cancelada.
+
+Para processar novamente um documento cancelado, o usuário deverá enviar o arquivo outra vez.
+
+Dados intermediários produzidos durante uma tentativa cancelada deverão ser invalidados ou descartados, impedindo que informações parcialmente processadas sejam disponibilizadas para consultas.
+
+## RF-009 — Tratamento de falhas de processamento
+
+Falhas internas durante o processamento deverão ser identificadas e apresentadas ao usuário.
+
+O documento deverá permanecer com status de falha.
+
+Não haverá funcionalidade de reprocessamento de uma tentativa existente no MVP.
+
+Para tentar novamente, o usuário deverá enviar o arquivo outra vez.
+
+A nova tentativa deverá ser independente da anterior.
+
+Dados intermediários de tentativas malsucedidas deverão ser invalidados ou descartados.
+
+Falhas individuais não deverão afetar outros documentos em processamento.
+
+## RF-010 — Exclusão de documentos
 
 A exclusão de um documento deverá invalidar todas as informações derivadas dele.
 
@@ -187,7 +276,48 @@ A exclusão física poderá acontecer de maneira assíncrona.
 
 Consultas iniciadas após a exclusão não poderão utilizar o conteúdo daquele documento.
 
-## RF-007 — Gerenciamento de conversas
+A exclusão deverá estar disponível somente para documentos que não estejam aguardando processamento nem em processamento.
+
+Documentos processados, com falha ou cancelados poderão ser excluídos.
+
+A aplicação deverá exigir confirmação explícita antes de executar a exclusão.
+
+A confirmação deverá informar que a exclusão é irreversível e, quando aplicável, que o conteúdo deixará de estar disponível para consultas e recuperação pelo assistente.
+
+## RF-011 — Listagem de documentos
+
+A biblioteca deverá apresentar uma listagem dos documentos cadastrados no espaço de trabalho.
+
+Cada item deverá apresentar, no mínimo:
+
+- Nome original do arquivo.
+- Formato.
+- Tamanho.
+- Data de envio.
+- Status atual do processamento.
+- Motivo da falha, quando aplicável.
+
+As informações deverão ser atualizadas conforme o processamento evolui.
+
+## RF-012 — Detalhes e acesso ao documento original
+
+O usuário poderá abrir um documento da biblioteca para consultar seus metadados e informações relevantes sobre o processamento.
+
+A visualização dos detalhes deverá contemplar:
+
+- Nome, formato e tamanho.
+- Data de envio.
+- Status atual.
+- Mensagens de erro, quando houver falha.
+- Informações relevantes sobre o processamento.
+
+Artefatos internos, como chunks, embeddings e índices vetoriais, não serão expostos na interface.
+
+O usuário também poderá visualizar e baixar o arquivo original diretamente pela biblioteca, sem precisar realizar novo upload.
+
+O acesso ao arquivo original deverá respeitar o isolamento do espaço de trabalho.
+
+## RF-013 — Gerenciamento de conversas
 
 O usuário deverá conseguir:
 
@@ -204,7 +334,7 @@ O arquivamento não deverá remover o histórico nem impedir sua utilização pe
 
 A exclusão deverá invalidar o histórico e todas as informações derivadas daquela conversa.
 
-## RF-008 — Assistente conversacional
+## RF-014 — Assistente conversacional
 
 Cada espaço deverá disponibilizar um assistente conversacional.
 
@@ -221,7 +351,7 @@ O assistente deverá permitir:
 
 A experiência deverá ser centrada no chat.
 
-## RF-009 — Recuperação contextual
+## RF-015 — Recuperação contextual
 
 O assistente deverá utilizar informações disponíveis no espaço de trabalho para contextualizar suas respostas.
 
@@ -236,7 +366,7 @@ A implementação poderá utilizar estratégias como busca semântica, busca lex
 
 A estratégia definitiva será estabelecida durante a implementação.
 
-## RF-010 — Memória da conversa e memória do projeto
+## RF-016 — Memória da conversa e memória do projeto
 
 Cada conversa deverá possuir uma configuração de memória.
 
@@ -256,7 +386,7 @@ O padrão inicial será memória da conversa.
 
 Nenhuma modalidade poderá acessar informações de outros espaços de trabalho.
 
-## RF-011 — Geração automática de memória
+## RF-017 — Geração automática de memória
 
 A aplicação deverá gerar automaticamente resumos das conversas.
 
@@ -276,7 +406,7 @@ Deverá existir distinção entre decisões confirmadas pelo usuário, hipótese
 
 A estratégia de geração e atualização dos resumos será definida posteriormente.
 
-## RF-012 — Gerenciamento da memória
+## RF-018 — Gerenciamento da memória
 
 O usuário deverá conseguir visualizar e gerenciar a memória consolidada do espaço.
 
@@ -291,7 +421,7 @@ As operações disponíveis deverão contemplar, no mínimo:
 
 O comportamento detalhado dessas operações será refinado durante a definição da experiência do usuário.
 
-## RF-013 — Anexos temporários
+## RF-019 — Anexos temporários
 
 O usuário deverá conseguir anexar documentos diretamente a uma conversa.
 
@@ -304,7 +434,7 @@ Esses documentos:
 
 O ciclo de vida dos anexos temporários será independente da biblioteca permanente.
 
-## RF-014 — Promoção de anexos
+## RF-020 — Promoção de anexos
 
 O usuário poderá promover um anexo temporário para a biblioteca permanente do espaço.
 
@@ -314,7 +444,7 @@ A promoção deverá iniciar o processamento necessário para inclusão na bibli
 
 O documento somente deverá ser disponibilizado como permanente após o processamento bem-sucedido.
 
-## RF-015 — Pesquisa externa
+## RF-021 — Pesquisa externa
 
 O assistente poderá realizar pesquisas na internet quando solicitado explicitamente pelo usuário.
 
@@ -324,7 +454,7 @@ O assistente não deverá realizar pesquisas automaticamente apenas porque não 
 
 Os resultados deverão preservar referências às fontes externas utilizadas.
 
-## RF-016 — Conhecimento geral do modelo
+## RF-022 — Conhecimento geral do modelo
 
 O assistente poderá utilizar seu conhecimento geral para complementar respostas.
 
@@ -334,7 +464,7 @@ Não poderá inventar referências documentais.
 
 Deverá distinguir informações recuperadas das fontes, conhecimento geral e inferências.
 
-## RF-017 — Tratamento de incertezas
+## RF-023 — Tratamento de incertezas
 
 O assistente deverá:
 
@@ -344,7 +474,7 @@ O assistente deverá:
 - Identificar contradições entre fontes.
 - Evitar apresentar informações não verificadas como fatos documentados.
 
-## RF-018 — Referências e procedência
+## RF-024 — Referências e procedência
 
 As respostas deverão apresentar referências aos documentos e conversas utilizados quando aplicável.
 
@@ -388,6 +518,42 @@ O sistema deverá preservar a rastreabilidade entre informações recuperadas e 
 
 **RN-016:** informações de fontes divergentes deverão ser apresentadas como divergentes, sem seleção arbitrária de uma versão.
 
+**RN-017:** cada operação de seleção e envio pela biblioteca poderá conter até 20 arquivos.
+
+**RN-018:** cada documento poderá possuir no máximo 10 MB.
+
+**RN-019:** não haverá limite adicional definido para o tamanho total dos arquivos selecionados em uma operação.
+
+**RN-020:** os formatos aceitos inicialmente serão PDF, TXT e Markdown.
+
+**RN-021:** a validação de formato, tamanho e duplicidade deverá ocorrer individualmente por arquivo.
+
+**RN-022:** a rejeição de um documento não deverá impedir o processamento dos demais arquivos válidos selecionados.
+
+**RN-023:** cada documento deverá possuir ciclo de vida e processamento independentes, sem necessidade de entidade de lote no domínio.
+
+**RN-024:** a detecção de duplicidade deverá utilizar SHA-256 calculado sobre os bytes do arquivo original.
+
+**RN-025:** a detecção de duplicidade deverá considerar os documentos cadastrados no mesmo espaço de trabalho.
+
+**RN-026:** documentos duplicados não deverão ser cadastrados novamente nem substituir documentos existentes.
+
+**RN-027:** o cancelamento de processamento deverá ser individual e iniciado manualmente pelo usuário.
+
+**RN-028:** uma tentativa cancelada não poderá ser retomada. O usuário deverá enviar novamente o arquivo para iniciar outra tentativa.
+
+**RN-029:** falhas de processamento não poderão ser reprocessadas diretamente no MVP. Uma nova tentativa dependerá de novo upload.
+
+**RN-030:** dados intermediários de tentativas canceladas ou malsucedidas não poderão permanecer disponíveis para recuperação contextual.
+
+**RN-031:** documentos aguardando processamento ou em processamento não poderão ser excluídos.
+
+**RN-032:** documentos processados, com falha ou cancelados poderão ser excluídos.
+
+**RN-033:** toda exclusão de documento exigirá confirmação explícita do usuário.
+
+**RN-034:** o envio de vários arquivos em uma mesma operação de interface não estabelecerá associação de domínio entre os documentos.
+
 ---
 
 # 6. Requisitos não funcionais
@@ -423,6 +589,8 @@ Exemplos:
 - Geração de resumos.
 - Atualização da memória.
 - Exclusão física de dados derivados.
+
+O processamento documental deverá preservar a independência entre documentos, inclusive diante de cancelamentos e falhas.
 
 ## RNF-004 — Observabilidade
 
@@ -502,6 +670,10 @@ A plataforma deverá combinar operações síncronas e assíncronas.
 
 A implementação deverá considerar mecanismos de controle de concorrência, idempotência e consistência eventual.
 
+O processamento documental deverá permitir acompanhar individualmente o estado de cada documento.
+
+Uma operação de interface que envolva vários arquivos não deverá exigir processamento conjunto ou transação única para todos eles.
+
 ---
 
 # 9. Avaliação de qualidade
@@ -526,27 +698,34 @@ A avaliação deverá considerar todo o pipeline, incluindo:
 - Execução de ferramentas.
 - Geração da resposta.
 
+A qualidade da ingestão documental também deverá ser observada em relação à validação, detecção de duplicidade, tratamento de falhas e consistência dos dados derivados.
+
 ---
 
 # 10. Escopo do MVP
 
 O MVP deverá contemplar a experiência completa de assistência contextualizada.
 
-| Módulo           | Escopo                                      |
-| ---------------- | ------------------------------------------- |
-| Autenticação     | Cadastro e login individual                 |
-| Espaços          | Criar, listar, renomear e excluir           |
-| Instruções       | Personalização por espaço                   |
-| Biblioteca       | Inclusão, visualização e exclusão           |
-| Ingestão         | PDF, TXT e Markdown                         |
-| Chat             | Conversas contextualizadas                  |
-| Recuperação      | Busca documental e referências              |
-| Conversas        | Criar, listar, renomear, arquivar e excluir |
-| Memória          | Memória da conversa e do projeto            |
-| Resumos          | Geração automática por consumo de tokens    |
-| Anexos           | Anexos temporários e promoção               |
-| Pesquisa externa | Pesquisa sob demanda                        |
-| Confiabilidade   | Procedência, incerteza e contradições       |
+| Módulo | Escopo |
+|---|---|
+| Autenticação | Cadastro e login individual, com confirmação de e-mail |
+| Espaços | Criar, listar, renomear e excluir |
+| Instruções | Personalização por espaço |
+| Biblioteca | Inclusão, listagem, detalhes, visualização, download e exclusão |
+| Ingestão | PDF, TXT e Markdown |
+| Upload | Até 20 arquivos por operação de interface e 10 MB por documento |
+| Validação | Formato, tamanho e duplicidade por SHA-256 |
+| Processamento | Ciclo de vida independente por documento |
+| Cancelamento | Cancelamento manual e individual |
+| Falhas | Identificação e comunicação de falhas; nova tentativa por novo upload |
+| Chat | Conversas contextualizadas |
+| Recuperação | Busca documental e referências |
+| Conversas | Criar, listar, renomear, arquivar e excluir |
+| Memória | Memória da conversa e do projeto |
+| Resumos | Geração automática por consumo de tokens |
+| Anexos | Anexos temporários e promoção |
+| Pesquisa externa | Pesquisa sob demanda |
+| Confiabilidade | Procedência, incerteza e contradições |
 
 A implementação será incremental, mas esses módulos compõem a visão pretendida para o MVP.
 
@@ -566,6 +745,9 @@ Não fazem parte do escopo inicial:
 - Assistentes especializados por domínio.
 - Aplicação de técnicas educacionais como geração automática de exercícios e flashcards.
 - Gestão empresarial de conhecimento.
+- Detecção de duplicidade por similaridade semântica ou comparação avançada de conteúdo.
+- Retomada de processamento cancelado.
+- Reprocessamento direto de documentos com falha.
 
 Essas funcionalidades poderão ser reavaliadas em versões futuras.
 
@@ -578,7 +760,6 @@ As decisões abaixo ainda precisam ser tomadas ou detalhadas.
 ## Produto e experiência
 
 - Definição da estrutura visual da plataforma.
-- Jornada de criação e utilização de espaços.
 - Interface de gerenciamento da memória.
 - Experiência de visualização das referências.
 - Comportamento de edição e atualização dos resumos.
@@ -586,11 +767,13 @@ As decisões abaixo ainda precisam ser tomadas ou detalhadas.
 
 ## Documentos
 
-- Limites técnicos de upload.
-- Tratamento de documentos duplicados.
 - Atualização e versionamento de documentos.
-- Estratégia para arquivos parcialmente processados.
 - Política de retenção dos anexos temporários.
+- Definição técnica precisa do limite de 10 MB.
+- Limites técnicos adicionais de upload, armazenamento e processamento.
+- Tratamento técnico de arquivos parcialmente processados.
+- Mensagens e níveis de detalhe apresentados para falhas de ingestão.
+- Comportamento técnico da interrupção de operações de processamento em andamento.
 
 ## Memória
 
@@ -640,6 +823,9 @@ O produto deverá demonstrar que consegue:
 8. Invalidar corretamente informações excluídas.
 9. Reconhecer quando não possui informações suficientes.
 10. Manter uma experiência conversacional consistente.
+11. Processar documentos independentemente, sem que falhas ou cancelamentos individuais comprometam outros documentos.
+12. Detectar arquivos duplicados no mesmo espaço de trabalho.
+13. Preservar a consistência dos dados derivados após cancelamentos, falhas e exclusões.
 
 As métricas quantitativas e metas de desempenho serão definidas durante a etapa de validação técnica e definição dos indicadores do produto.
 
@@ -657,4 +843,11 @@ O PRD será atualizado conforme novas decisões forem tomadas durante o desenvol
 
 ---
 
-**Fim do documento — PRD v0.1**
+**Histórico de versões**
+
+| Versão | Alterações |
+|---|---|
+| 0.1 | Estrutura inicial do PRD, visão, princípios, requisitos gerais e escopo preliminar. |
+| 0.2 | Incorporação das decisões da jornada de documentos: upload, validação, limites, duplicidade, processamento independente, cancelamento, falhas, exclusão, listagem, detalhes e acesso ao arquivo original. |
+
+**Fim do documento — PRD v0.2**
